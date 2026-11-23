@@ -1,14 +1,23 @@
 <template>
   <AuthShell>
-    <h1 class="login-title"><span class="accent">Inter</span><span class="accent-blue">Linked</span></h1>
-    <p class="login-subtitle">{{ step === 1 ? '1 / 2 · 验证邮箱' : '2 / 2 · 完善账号资料' }}</p>
+    <header class="auth-header">
+      <div class="step-indicator">
+        <span class="step-pill" :class="{ active: step === 1 }">1. 验证邮箱</span>
+        <span class="step-sep">/</span>
+        <span class="step-pill" :class="{ active: step === 2 }">2. 完善资料</span>
+      </div>
+      <h1 class="auth-heading">{{ step === 1 ? '创建账号' : '完善账号资料' }}</h1>
+      <p class="auth-subtitle">
+        {{ step === 1 ? '通过邮箱验证开启你的 InterLinked 之旅' : '设置用户名和密码即可完成注册' }}
+      </p>
+    </header>
 
     <el-form v-if="step === 1" ref="emailFormRef" :model="form" :rules="rules" label-position="top" size="large" @submit.prevent="handleVerify">
       <el-form-item label="邮箱" prop="email">
-        <el-input v-model="form.email" :disabled="busy" placeholder="请输入邮箱" prefix-icon="Message" autocomplete="email" @input="resetCode" />
+        <el-input v-model="form.email" :disabled="busy" placeholder="请输入常用邮箱" prefix-icon="Message" autocomplete="email" @input="resetCode" />
       </el-form-item>
       <el-form-item label="邮箱验证码">
-        <el-input ref="codeRef" v-model="code" :disabled="busy" placeholder="6位验证码" prefix-icon="Key" maxlength="6" inputmode="numeric" autocomplete="one-time-code" class="code-input">
+        <el-input ref="codeRef" v-model="code" :disabled="busy" placeholder="请输入 6 位验证码" prefix-icon="Key" maxlength="6" inputmode="numeric" autocomplete="one-time-code" class="code-input">
           <template #suffix>
             <el-button text native-type="button" class="send-code-btn" :disabled="busy || countdown > 0" :loading="sending" @click="sendCode">
               {{ countdown > 0 ? countdown + 's 后重发' : (sentEmail ? '重新发送' : '获取验证码') }}
@@ -17,33 +26,39 @@
         </el-input>
       </el-form-item>
       <p v-if="sentEmail" class="code-hint">验证码已发送，请查收邮箱。</p>
-      <el-form-item>
-        <el-button type="primary" native-type="submit" class="submit-btn" :disabled="sending" :loading="verifying" style="width: 100%">验证邮箱，下一步</el-button>
+      <el-form-item class="submit-item">
+        <el-button type="primary" native-type="submit" class="submit-btn" :disabled="sending" :loading="verifying">验证邮箱，下一步</el-button>
       </el-form-item>
     </el-form>
 
     <template v-else>
-      <p class="code-hint">邮箱已验证：<span class="code-email">{{ verifiedEmail }}</span></p>
+      <div class="verified-banner">
+        <span class="verified-label">已验证邮箱</span>
+        <span class="code-email">{{ verifiedEmail }}</span>
+      </div>
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top" size="large" @submit.prevent="handleRegister">
         <el-form-item label="用户名" prop="username">
-          <el-input v-model="form.username" placeholder="用户名 (3-50个字符)" prefix-icon="User" autocomplete="username" />
+          <el-input v-model="form.username" placeholder="3-50 个字符" prefix-icon="User" autocomplete="username" />
         </el-form-item>
         <el-form-item label="昵称" prop="nickname">
-          <el-input v-model="form.nickname" placeholder="昵称" prefix-icon="UserFilled" />
+          <el-input v-model="form.nickname" placeholder="你想展示的昵称" prefix-icon="UserFilled" />
         </el-form-item>
         <el-form-item label="密码" prop="password">
-          <el-input v-model="form.password" type="password" placeholder="密码 (至少6位)" prefix-icon="Lock" show-password autocomplete="new-password" />
+          <el-input v-model="form.password" type="password" placeholder="至少 6 位字符" prefix-icon="Lock" show-password autocomplete="new-password" />
         </el-form-item>
         <el-form-item label="确认密码" prop="confirmPassword">
-          <el-input v-model="form.confirmPassword" type="password" placeholder="再次输入密码" prefix-icon="Lock" show-password autocomplete="new-password" />
+          <el-input v-model="form.confirmPassword" type="password" placeholder="请再次输入密码" prefix-icon="Lock" show-password autocomplete="new-password" />
         </el-form-item>
-        <el-form-item>
-          <el-button type="primary" native-type="submit" class="submit-btn" :loading="loading" style="width: 100%">完成注册</el-button>
+        <el-form-item class="submit-item">
+          <el-button type="primary" native-type="submit" class="submit-btn" :loading="loading">完成注册</el-button>
         </el-form-item>
       </el-form>
-      <div class="step2-actions"><el-button text :disabled="loading" @click="backToEmail">更换邮箱，重新验证</el-button></div>
+      <div class="step2-actions">
+        <el-button text :disabled="loading" class="secondary-text-btn" @click="backToEmail">更换邮箱，重新验证</el-button>
+      </div>
     </template>
-    <div class="login-footer">已有账号？ <router-link to="/login" class="link">立即登录</router-link></div>
+
+    <div class="auth-footer">已有账号？ <router-link to="/login" class="auth-link">立即登录</router-link></div>
   </AuthShell>
 </template>
 
@@ -160,85 +175,91 @@ async function handleRegister() {
 </script>
 
 <style scoped>
-.login-title {
-  text-align: center;
-  font-size: 32px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  margin-bottom: 8px;
+.step-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+}
+
+.step-pill {
+  transition: color var(--dur-fast) var(--ease);
+}
+
+.step-pill.active {
   color: var(--text-primary);
 }
 
-.login-title .accent {
-  color: var(--brand-inter);
-}
-
-.login-title .accent-blue {
-  color: var(--brand-linked);
-}
-
-.login-subtitle {
-  text-align: center;
-  color: var(--text-tertiary);
-  margin-bottom: 32px;
-  font-size: 14px;
-}
-
-.submit-btn {
-  border-radius: var(--r-pill);
-  font-weight: 600;
-  letter-spacing: 0.2em;
-}
-
-.login-footer {
-  text-align: center;
-  color: var(--text-tertiary);
-  font-size: 14px;
-}
-
-.link {
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-.link:hover {
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.step-sep {
+  color: var(--border-strong);
 }
 
 .code-hint {
-  margin-bottom: 20px;
-  text-align: center;
+  margin-top: -6px;
+  margin-bottom: 16px;
   color: var(--text-secondary);
-  font-size: 14px;
-  line-height: 1.7;
-}
-
-.code-input :deep(.el-input__wrapper) {
-  padding-right: 4px;
-}
-
-.send-code-btn {
-  min-width: 88px;
-  height: 28px;
-  padding: 0 8px;
-  border-left: 1px solid var(--border-subtle);
-  border-radius: 0;
   font-size: 13px;
+  line-height: 1.6;
+}
+
+.verified-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  margin-bottom: 20px;
+  border-radius: 12px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+}
+
+.verified-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-tertiary);
 }
 
 .code-email {
   overflow-wrap: anywhere;
   color: var(--text-primary);
+  font-size: 13.5px;
   font-weight: 600;
 }
 
+.code-input :deep(.el-input__wrapper) {
+  padding-right: 6px;
+}
+
+.send-code-btn {
+  min-width: 88px;
+  height: 30px;
+  padding: 0 10px;
+  border-left: 1px solid var(--border-subtle);
+  border-radius: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.send-code-btn:hover:not(:disabled) {
+  color: var(--accent);
+}
+
 .step2-actions {
-  margin-bottom: 16px;
-  margin-top: 6px;
+  margin-top: 12px;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  justify-content: center;
+}
+
+.secondary-text-btn {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.secondary-text-btn:hover:not(:disabled) {
+  color: var(--text-primary);
 }
 </style>

@@ -1,26 +1,46 @@
 <template>
   <AuthShell>
-    <h1 class="login-title"><span class="accent">Inter</span><span class="accent-blue">Linked</span></h1>
-    <!-- <p class="login-subtitle">千万级推拉混合 Feed 流</p> -->
+    <header class="auth-header">
+      <h1 class="auth-heading">欢迎回来</h1>
+      <p class="auth-subtitle">登录你的 InterLinked 账号，继续探索精彩动态</p>
+    </header>
 
     <el-form ref="formRef" :model="form" :rules="rules" label-position="top" size="large" @submit.prevent="handleLogin">
       <el-form-item label="用户名" prop="username">
-        <el-input v-model="form.username" placeholder="用户名" prefix-icon="User" />
+        <el-input
+          v-model="form.username"
+          placeholder="请输入用户名"
+          prefix-icon="User"
+          autocomplete="username"
+        />
       </el-form-item>
-      <el-form-item label="密码" prop="password">
-        <el-input v-model="form.password" type="password" placeholder="密码" prefix-icon="Lock" show-password />
+
+      <el-form-item prop="password">
+        <template #label>
+          <div class="label-row">
+            <span>密码</span>
+            <router-link to="/forgot" class="forgot-link">忘记密码？</router-link>
+          </div>
+        </template>
+        <el-input
+          v-model="form.password"
+          type="password"
+          placeholder="请输入密码"
+          prefix-icon="Lock"
+          autocomplete="current-password"
+          show-password
+        />
       </el-form-item>
-      <el-form-item>
-        <el-button type="primary" native-type="submit" class="submit-btn" :loading="loading" style="width: 100%">
-          登 录
+
+      <el-form-item class="submit-item">
+        <el-button type="primary" native-type="submit" class="submit-btn" :loading="loading">
+          登录
         </el-button>
       </el-form-item>
     </el-form>
 
-    <div class="login-footer">
-      还没有账号？ <router-link to="/register" class="link">立即注册</router-link>
-      <span class="footer-divider">·</span>
-      <router-link to="/forgot" class="link">忘记密码？</router-link>
+    <div class="auth-footer">
+      还没有账号？ <router-link to="/register" class="auth-link">立即注册</router-link>
     </div>
   </AuthShell>
 </template>
@@ -64,55 +84,22 @@ async function handleLogin() {
 </script>
 
 <style scoped>
-.login-title {
-  text-align: center;
-  font-size: 32px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  margin-bottom: 28px;
-  color: var(--text-primary);
+.label-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.login-title .accent {
-  color: var(--brand-inter);
-}
-
-.login-title .accent-blue {
-  color: var(--brand-linked);
-}
-
-.login-subtitle {
-  text-align: center;
+.forgot-link {
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--text-tertiary);
-  margin-bottom: 32px;
-  font-size: 14px;
+  transition: color var(--dur-fast) var(--ease);
 }
 
-.submit-btn {
-  border-radius: var(--r-pill);
-  font-weight: 600;
-  letter-spacing: 0.2em;
-}
-
-.login-footer {
-  text-align: center;
-  color: var(--text-tertiary);
-  font-size: 14px;
-}
-
-.footer-divider {
-  margin: 0 8px;
-  color: var(--text-tertiary);
-}
-
-.link {
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-.link:hover {
+.forgot-link:hover {
   color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 </style>
