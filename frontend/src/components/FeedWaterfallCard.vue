@@ -1,50 +1,43 @@
 <template>
-  <article class="wf-card" @click="emit('click-feed', feed.id)">
+  <article class="card w-card" @click="emit('click-feed', feed.id)">
     <!-- 封面：优先自己的首图，转发动态回退到原动态的封面 -->
-    <div v-if="coverUrl" class="wf-cover">
+    <div v-if="coverUrl" class="w-cover">
       <img :src="coverUrl" loading="lazy" alt="" />
-      <span v-if="coverImageTotal > 1" class="wf-media-count">{{ coverImageTotal }}图</span>
+      <span v-if="coverImageTotal > 1" class="w-media-count">{{ coverImageTotal }} 图</span>
     </div>
-    <div v-else-if="coverVideo" class="wf-cover">
+    <div v-else-if="coverVideo" class="w-cover">
       <video :src="coverVideo" muted preload="metadata" />
-      <span class="wf-media-count">视频</span>
+      <span class="w-media-count">视频</span>
     </div>
 
-    <div class="wf-body">
-      <p v-if="feed.content" class="wf-text" :class="{ 'wf-text-only': !coverUrl && !coverVideo }">
+    <div class="w-body">
+      <p v-if="feed.content" class="w-text" :class="{ 'w-text-only': !coverUrl && !coverVideo }">
         {{ feed.content }}
       </p>
 
-      <div v-if="feed.feed_type === 1 && feed.original_feed" class="wf-repost">
-        <span class="wf-repost-author">@{{ feed.original_feed.author?.nickname || '原作者' }}</span>
-        <span class="wf-repost-content">{{ feed.original_feed.content || '转发了一条动态' }}</span>
+      <div v-if="feed.feed_type === 1 && feed.original_feed" class="w-repost">
+        <b>@{{ feed.original_feed.author?.nickname || '原作者' }}</b>
+        <span>{{ feed.original_feed.content || '转发了一条动态' }}</span>
       </div>
 
-      <div class="wf-footer">
-        <div class="wf-author" @click.stop="emit('click-author', feed.author?.id)">
-          <el-avatar :size="22" :src="feed.author?.avatar || ''" class="wf-avatar">
-            {{ feed.author?.nickname?.charAt(0) || 'U' }}
+      <div class="w-footer">
+        <div class="w-author" @click.stop="emit('click-author', feed.author?.id)">
+          <el-avatar :size="20" :src="feed.author?.avatar || ''" class="w-avatar">
+            {{ (feed.author?.nickname || feed.author?.username || 'U').charAt(0) }}
           </el-avatar>
-          <span class="wf-nickname">{{ feed.author?.nickname || '未知用户' }}</span>
+          <span class="w-nickname">{{ feed.author?.nickname || feed.author?.username || '未知用户' }}</span>
         </div>
 
-        <div class="wf-actions">
-          <span class="wf-time">{{ formatTime(feed.created_at) }}</span>
-          <button
-            class="wf-action"
-            :class="{ liked: feed.is_liked }"
-            type="button"
-            :aria-label="feed.is_liked ? '取消点赞' : '点赞'"
-            @click.stop="toggleLike"
-          >
-            <el-icon><StarFilled v-if="feed.is_liked" /><Star v-else /></el-icon>
-            <span v-if="feed.like_count">{{ feed.like_count }}</span>
-          </button>
-          <button class="wf-action" type="button" aria-label="查看评论" @click.stop="emit('click-feed', feed.id)">
-            <el-icon><ChatDotRound /></el-icon>
-            <span v-if="feed.comment_count">{{ feed.comment_count }}</span>
-          </button>
-        </div>
+        <button
+          class="w-like"
+          :class="{ on: feed.is_liked }"
+          type="button"
+          :aria-label="feed.is_liked ? '取消点赞' : '点赞'"
+          @click.stop="toggleLike"
+        >
+          <el-icon><StarFilled v-if="feed.is_liked" /><Star v-else /></el-icon>
+          <span>{{ formatCount(feed.like_count) }}</span>
+        </button>
       </div>
     </div>
   </article>
@@ -77,7 +70,6 @@ const videos = computed(() => parseMedia(props.feed.videos))
 const originalImages = computed(() => parseMedia(props.feed.original_feed?.images))
 const originalVideos = computed(() => parseMedia(props.feed.original_feed?.videos))
 
-// 有自己的媒体用自己，否则转发动态借用原动态的封面
 const ownHasMedia = computed(() => images.value.length > 0 || videos.value.length > 0)
 const coverImages = computed(() => (ownHasMedia.value ? images.value : originalImages.value))
 const coverVideos = computed(() => (ownHasMedia.value ? videos.value : originalVideos.value))
@@ -93,189 +85,173 @@ function toggleLike() {
   }
 }
 
-function formatTime(timeStr) {
-  if (!timeStr) return ''
-  const date = new Date(timeStr)
-  const now = new Date()
-  const diff = (now - date) / 1000
-
-  if (diff < 60) return '刚刚'
-  if (diff < 3600) return `${Math.floor(diff / 60)}分钟前`
-  if (diff < 86400) return `${Math.floor(diff / 3600)}小时前`
-
-  const thisYear = now.getFullYear() === date.getFullYear()
-  if (thisYear) return `${date.getMonth() + 1}月${date.getDate()}日`
-  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`
+function formatCount(value) {
+  const v = Number(value) || 0
+  if (v >= 10000) return `${(v / 10000).toFixed(1).replace(/\.0$/, '')}w`
+  if (v >= 1000) return `${(v / 1000).toFixed(1).replace(/\.0$/, '')}k`
+  return v > 0 ? String(v) : ''
 }
 </script>
 
 <style scoped>
-/* 瀑布流紧凑卡片：封面 + 摘要 + 作者 + 就地互动 */
-.wf-card {
+.w-card {
   break-inside: avoid;
+  padding: 0;
   margin-bottom: 16px;
-  background: var(--surface-raised);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--r-lg);
   overflow: hidden;
   cursor: pointer;
-  box-shadow: var(--shadow-1);
-  transition: transform var(--dur-med) var(--ease), box-shadow var(--dur-med) var(--ease);
+  transition:
+    transform var(--dur-med) var(--ease),
+    box-shadow var(--dur-med) var(--ease);
 }
 
-.wf-card:hover {
-  transform: translateY(-4px);
+.w-card:hover {
+  transform: translateY(-3px);
   box-shadow: var(--shadow-3);
 }
 
-.wf-cover {
+.w-cover {
   position: relative;
   width: 100%;
   background: var(--surface-sunken);
 }
 
-.wf-cover img,
-.wf-cover video {
+.w-cover img,
+.w-cover video {
   display: block;
   width: 100%;
-  max-height: 320px;
+  max-height: 360px;
   object-fit: cover;
 }
 
-.wf-media-count {
+.w-media-count {
   position: absolute;
   top: 10px;
   right: 10px;
   padding: 2px 8px;
   border-radius: var(--r-pill);
-  background: rgba(17, 17, 26, 0.55);
+  background: rgba(17, 17, 26, 0.58);
   color: #fff;
   font-size: 11px;
   font-weight: 600;
 }
 
-.wf-body {
-  padding: 12px 14px 12px;
+.w-body {
+  padding: 12px 14px 14px;
 }
 
-.wf-text {
-  color: var(--text-primary);
+.w-text {
   font-size: 14px;
-  line-height: 1.65;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--text-primary);
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   word-break: break-word;
 }
 
-/* 纯文字动态：无封面挤压，字号放大作为视觉主体 */
-.wf-text-only {
-  font-size: 15.5px;
-  line-height: 1.75;
-  -webkit-line-clamp: 8;
-  padding: 4px 0 6px;
+.w-text-only {
+  font-size: 15px;
+  line-height: 1.65;
+  -webkit-line-clamp: 6;
+  padding: 4px 0;
 }
 
-.wf-repost {
+.w-repost {
   margin-top: 8px;
   padding: 8px 10px;
-  background: var(--surface-sunken);
   border-radius: var(--r-sm);
-  font-size: 12.5px;
+  background: var(--surface-base);
+  border: 1px solid var(--border-subtle);
+  font-size: 12px;
   color: var(--text-secondary);
-  line-height: 1.6;
+  line-height: 1.5;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
-.wf-repost-author {
+.w-repost b {
   color: var(--text-primary);
-  font-weight: 600;
   margin-right: 4px;
 }
 
-.wf-footer {
-  margin-top: 10px;
+.w-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
 }
 
-.wf-author {
+.w-author {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
-  cursor: pointer;
+  flex: 1;
 }
 
-.wf-avatar {
-  flex: 0 0 auto;
-  border-radius: 7px;
-  background: linear-gradient(135deg, #3a3a40 0%, #111113 100%);
+.w-avatar {
+  flex-shrink: 0;
+  background: linear-gradient(135deg, #3a3a40, #111113);
   color: #fff;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
 }
 
-.wf-nickname {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text-secondary);
+.w-nickname {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-weight: 500;
 }
 
-.wf-author:hover .wf-nickname {
+.w-author:hover .w-nickname {
   color: var(--text-primary);
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-underline-offset: 2px;
 }
 
-.wf-actions {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.wf-time {
-  font-size: 11px;
-  color: var(--text-tertiary);
-}
-
-.wf-action {
+.w-like {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  border: 0;
-  background: transparent;
   color: var(--text-tertiary);
   font-size: 12px;
-  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
-  padding: 2px;
+  padding: 2px 4px;
+  border-radius: var(--r-pill);
   transition: color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
 
-.wf-action .el-icon {
-  font-size: 15px;
-}
-
-.wf-action:hover {
+.w-like:hover {
   color: var(--text-primary);
 }
 
-.wf-action:active {
-  transform: scale(0.9);
+.w-like:active {
+  transform: scale(0.88);
 }
 
-.wf-action.liked {
+.w-like.on {
   color: var(--accent);
+}
+
+@media (max-width: 860px) {
+  .w-card {
+    margin-bottom: 10px;
+  }
+
+  .w-body {
+    padding: 10px 10px 12px;
+  }
 }
 </style>

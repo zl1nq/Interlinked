@@ -1,151 +1,98 @@
 <template>
-  <div class="discover-xhs">
-    <!-- 移动端全局搜索（桌面端由顶栏承担） -->
-    <div class="mobile-global-search">
-      <el-icon class="ms-icon"><Search /></el-icon>
-      <input
-        v-model="globalKeyword"
-        class="ms-input"
-        type="text"
-        placeholder="搜索用户、动态"
-        @keyup.enter="goGlobalSearch"
-      />
-      <button class="ms-action" type="button" @click="goGlobalSearch">搜索</button>
-    </div>
-
-    <div class="discover-head card">
-      <div class="head-title">发现</div>
-      <div class="head-sub">探索热门创作者与热门动态</div>
-      <el-input
-        v-model="keyword"
-        placeholder="搜索昵称 / 用户名"
-        size="large"
-        clearable
-        @keyup.enter="searchUsers"
-        @clear="clearSearch"
-      >
-        <template #append>
-          <el-button :loading="searching" @click="searchUsers">搜索</el-button>
-        </template>
-      </el-input>
-    </div>
-
-    <!-- 搜索态：保留原有用户搜索结果 -->
-    <template v-if="searched">
-      <div v-if="cards.length === 0" class="card empty-wrap">
-        <el-empty description="暂无相关用户" />
+  <div class="discover-page">
+    <!-- 热门创作者横滑条 -->
+    <section v-if="popularUsers.length" class="card popular-users">
+      <div class="sec-hd">
+        <h3>热门创作者</h3>
+        <span class="sec-sub">点击头像查看主页或一键关注</span>
       </div>
-
-      <div v-else class="waterfall">
-        <article
-          v-for="user in cards"
-          :key="user.id"
-          class="note-card"
-          @click="goToProfile(user.id)"
-        >
-          <div class="note-cover" :style="coverStyle(user)">
-            <el-avatar :size="64" :src="user.avatar || ''" class="note-avatar">
-              {{ user.nickname?.charAt(0) || 'U' }}
-            </el-avatar>
+      <div class="user-strip">
+        <div v-for="u in popularUsers" :key="u.id" class="creator-card">
+          <el-avatar :size="52" :src="u.avatar || ''" class="creator-av" @click="goToProfile(u.id)">
+            {{ (u.nickname || u.username || 'U').charAt(0) }}
+          </el-avatar>
+          <div class="creator-name" @click="goToProfile(u.id)">
+            <span>{{ u.nickname || u.username }}</span>
+            <el-icon v-if="u.is_big_v" class="verified-ic"><CircleCheckFilled /></el-icon>
           </div>
+          <div class="creator-meta">{{ formatCount(u.follower_count) }} 粉丝</div>
+          <button
+            class="ui-btn ui-btn-sm creator-follow"
+            :class="u.is_followed ? 'ui-btn-soft' : 'ui-btn-ink'"
+            type="button"
+            :disabled="followBusyIds.has(u.id)"
+            @click="toggleFollow(u)"
+          >
+            {{ u.is_followed ? '已关注' : '关注' }}
+          </button>
+        </div>
+      </div>
+    </section>
 
-          <div class="note-body">
-            <div class="note-title">
-              {{ user.nickname || user.username }}
-              <el-tag v-if="user.is_big_v" size="small" type="warning" effect="plain">大V</el-tag>
-            </div>
-            <div class="note-desc">@{{ user.username }}</div>
-            <div class="note-meta">
-              <span>{{ user.follower_count || 0 }} 粉丝</span>
-              <span>·</span>
-              <span>{{ user.follow_count || 0 }} 关注</span>
+    <!-- 热门动态多列瀑布流 -->
+    <section class="popular-feeds">
+      <div v-if="feedLoading && popularFeeds.length === 0" class="masonry">
+        <div v-for="i in 8" :key="i" class="card sk-wf">
+          <div class="ui-sk" :style="{ height: `${140 + (i % 3) * 55}px`, borderRadius: 0 }"></div>
+          <div class="sk-wf-b">
+            <div class="ui-sk" style="height: 12px; width: 88%"></div>
+            <div class="ui-sk" style="height: 12px; width: 55%; margin-top: 8px"></div>
+            <div class="sk-wf-f">
+              <div class="ui-sk" style="width: 20px; height: 20px; border-radius: 50%"></div>
+              <div class="ui-sk" style="width: 60px; height: 10px"></div>
             </div>
           </div>
-        </article>
+        </div>
       </div>
 
-      <div v-if="total > pageSize" class="pager-wrap">
-        <el-pagination
-          v-model:current-page="page"
-          :page-size="pageSize"
-          :total="total"
-          layout="prev, pager, next"
-          @current-change="searchUsers"
-        />
+      <div v-else-if="!feedLoading && popularFeeds.length === 0 && feedsLoaded" class="card empty-box">
+        <div class="empty-ic">
+          <el-icon><Compass /></el-icon>
+        </div>
+        <h4>暂无热门动态</h4>
+        <p>抢先发布第一条精彩动态吧</p>
+        <button class="ui-btn ui-btn-ink ui-btn-sm" type="button" @click="router.push('/publish')">去发布</button>
       </div>
-    </template>
 
-    <!-- 推荐态：热门用户横滑条 + 热门帖子瀑布流 -->
-    <template v-else>
-      <section v-if="popularUsers.length" class="popular-users card">
-        <div class="section-title">热门用户</div>
-        <div class="user-strip">
-          <div v-for="u in popularUsers" :key="u.id" class="user-chip" @click="goToProfile(u.id)">
-            <el-avatar :size="52" :src="u.avatar || ''" class="chip-avatar">
-              {{ u.nickname?.charAt(0) || 'U' }}
-            </el-avatar>
-            <div class="chip-name">
-              <span class="chip-name-text">{{ u.nickname || u.username }}</span>
-              <el-tag v-if="u.is_big_v" size="small" type="warning" effect="plain">V</el-tag>
-            </div>
-            <div class="chip-meta">{{ formatCount(u.follower_count) }} 粉丝</div>
-          </div>
-        </div>
-      </section>
-
-      <section class="popular-feeds">
-        <div v-if="popularFeeds.length || feedLoading" class="section-title block">热门帖子</div>
-
-        <div v-if="feedLoading && popularFeeds.length === 0" class="card empty-wrap">
-          <el-skeleton :rows="4" animated />
-        </div>
-        <div v-else-if="!feedLoading && popularFeeds.length === 0 && feedsLoaded" class="card empty-wrap">
-          <el-empty description="暂无热门动态" />
+      <template v-else>
+        <div class="masonry">
+          <FeedWaterfallCard
+            v-for="feed in popularFeeds"
+            :key="feed.id"
+            :feed="feed"
+            @like="handleLike"
+            @unlike="handleUnlike"
+            @click-author="goToProfile"
+            @click-feed="goToFeedDetail"
+          />
         </div>
 
-        <template v-else>
-          <div class="waterfall">
-            <FeedWaterfallCard
-              v-for="feed in popularFeeds"
-              :key="feed.id"
-              :feed="feed"
-              @like="handleLike"
-              @unlike="handleUnlike"
-              @click-author="goToProfile"
-              @click-feed="goToFeedDetail"
-            />
-          </div>
-
-          <div class="load-more">
-            <el-button v-if="feedHasMore" :loading="feedLoadingMore" text @click="loadMoreFeeds">加载更多</el-button>
-            <span v-else>没有更多了</span>
-          </div>
-        </template>
-      </section>
-    </template>
+        <div class="load-more">
+          <button
+            v-if="feedHasMore"
+            class="ui-btn ui-btn-ghost ui-btn-sm"
+            type="button"
+            :disabled="feedLoadingMore"
+            @click="loadMoreFeeds"
+          >
+            {{ feedLoadingMore ? '加载中…' : '加载更多' }}
+          </button>
+          <span v-else>已经到底了</span>
+        </div>
+      </template>
+    </section>
   </div>
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { userApi, feedApi, discoverApi } from '../api'
+import { discoverApi, feedApi, followApi } from '../api'
 import FeedWaterfallCard from '../components/FeedWaterfallCard.vue'
 
 const router = useRouter()
 const route = useRoute()
 
-// ==================== 搜索态 ====================
-const keyword = ref('')
-const globalKeyword = ref('')
-const cards = ref([])
-const searching = ref(false)
-const searched = ref(false)
-const page = ref(1)
-const pageSize = 20
-const total = ref(0)
-
-// ==================== 推荐态 ====================
 const popularUsers = ref([])
 const popularFeeds = ref([])
 const feedLoading = ref(false)
@@ -153,28 +100,29 @@ const feedLoadingMore = ref(false)
 const feedPage = ref(1)
 const feedHasMore = ref(false)
 const feedsLoaded = ref(false)
+const followBusyIds = reactive(new Set())
+const likeInFlight = new Set()
 
 onMounted(() => {
-  loadPopular()
   const q = String(route.query.keyword || '').trim()
   if (q) {
-    keyword.value = q
-    searchUsers()
+    router.replace({ path: '/search_result', query: { keyword: q, type: 'users' } })
+    return
   }
+  loadPopular()
 })
 
-// 首屏并发拉取热门用户与热门帖子；任一失败仅留空对应区块（拦截器统一提示）
 async function loadPopular() {
   feedLoading.value = true
   try {
     const [usersRes, feedsRes] = await Promise.all([
-      discoverApi.getPopularUsers(1, 10),
-      discoverApi.getPopularFeeds(1, 10),
+      discoverApi.getPopularUsers(1, 12),
+      discoverApi.getPopularFeeds(1, 16),
     ])
     popularUsers.value = usersRes.data.list || []
     popularFeeds.value = feedsRes.data.list || []
     feedHasMore.value = !!feedsRes.data.has_more
-  } catch (e) {
+  } catch {
     // handled by interceptor
   } finally {
     feedLoading.value = false
@@ -187,20 +135,38 @@ async function loadMoreFeeds() {
   feedLoadingMore.value = true
   try {
     const nextPage = feedPage.value + 1
-    const res = await discoverApi.getPopularFeeds(nextPage, 10)
+    const res = await discoverApi.getPopularFeeds(nextPage, 16)
     const list = res.data.list || []
     if (list.length > 0) feedPage.value = nextPage
-    popularFeeds.value.push(...list)
+    const existing = new Set(popularFeeds.value.map((f) => f.id))
+    popularFeeds.value.push(...list.filter((f) => !existing.has(f.id)))
     feedHasMore.value = !!res.data.has_more
-  } catch (e) {
+  } catch {
     // handled by interceptor
   } finally {
     feedLoadingMore.value = false
   }
 }
 
-// 点赞进行中的动态 id 集合：防止快速连点产生 like/unlike 竞态请求
-const likeInFlight = new Set()
+async function toggleFollow(user) {
+  if (followBusyIds.has(user.id)) return
+  followBusyIds.add(user.id)
+  try {
+    if (user.is_followed) {
+      await followApi.unfollow(user.id)
+      user.is_followed = false
+      user.follower_count = Math.max(0, (user.follower_count || 0) - 1)
+    } else {
+      await followApi.follow(user.id)
+      user.is_followed = true
+      user.follower_count = (user.follower_count || 0) + 1
+    }
+  } catch {
+    // handled by interceptor
+  } finally {
+    followBusyIds.delete(user.id)
+  }
+}
 
 async function handleLike(feedId) {
   if (likeInFlight.has(feedId)) return
@@ -212,7 +178,7 @@ async function handleLike(feedId) {
       feed.is_liked = true
       feed.like_count = (feed.like_count || 0) + 1
     }
-  } catch (e) {
+  } catch {
     // handled by interceptor
   } finally {
     likeInFlight.delete(feedId)
@@ -229,14 +195,13 @@ async function handleUnlike(feedId) {
       feed.is_liked = false
       feed.like_count = Math.max((feed.like_count || 0) - 1, 0)
     }
-  } catch (e) {
+  } catch {
     // handled by interceptor
   } finally {
     likeInFlight.delete(feedId)
   }
 }
 
-// 数字缩写：1.2w / 986
 function formatCount(value) {
   const v = Number(value) || 0
   if (v >= 10000) return `${(v / 10000).toFixed(1).replace(/\.0$/, '')}w`
@@ -244,35 +209,8 @@ function formatCount(value) {
   return String(v)
 }
 
-// ==================== 搜索逻辑（原有功能保留） ====================
-async function searchUsers() {
-  const q = keyword.value.trim()
-  if (!q) return
-
-  searching.value = true
-  searched.value = true
-  try {
-    const res = await userApi.searchUsers(q, page.value, pageSize)
-    cards.value = res.data.list || []
-    total.value = res.data.total || 0
-  } catch (e) {
-    // handled by interceptor
-  } finally {
-    searching.value = false
-  }
-}
-
-function clearSearch() {
-  searched.value = false
-  cards.value = []
-  page.value = 1
-  total.value = 0
-  if (popularFeeds.value.length === 0 && !feedLoading.value) {
-    loadPopular()
-  }
-}
-
 function goToProfile(userId) {
+  if (!userId) return
   router.push(`/profile/${userId}`)
 }
 
@@ -280,255 +218,176 @@ function goToFeedDetail(feedId) {
   if (!feedId) return
   router.push(`/feed/${feedId}`)
 }
-
-function coverStyle(user) {
-  // 使用稳定“伪随机”高度与渐变，让卡片更接近笔记流视觉。
-  const seed = Number(user.id || 1)
-  const h = 140 + (seed % 4) * 28
-  const palette = [
-    'linear-gradient(135deg,#f3dde2,#e6cbd4)',
-    'linear-gradient(135deg,#dfe5ef,#ccd7e7)',
-    'linear-gradient(135deg,#dee8e0,#c8d9cf)',
-    'linear-gradient(135deg,#e9e3da,#d9d0c2)',
-  ]
-  return {
-    height: `${h}px`,
-    background: palette[seed % palette.length],
-  }
-}
-
-// 全局搜索：与桌面顶栏行为一致，跳转到聚合搜索结果页
-function goGlobalSearch() {
-  const q = globalKeyword.value.trim()
-  if (!q) {
-    router.push('/search_result')
-    return
-  }
-  router.push({ path: '/search_result', query: { keyword: q, type: 'users' } })
-}
 </script>
 
 <style scoped>
-.discover-xhs {
+.discover-page {
   min-width: 0;
 }
 
-/* 移动端全局搜索胶囊：默认隐藏，仅 ≤960px 显示 */
-.mobile-global-search {
-  display: none;
+.popular-users {
+  padding: 16px 18px 18px;
+  margin-bottom: 18px;
 }
 
-@media (max-width: 960px) {
-  .mobile-global-search {
-    display: grid;
-    grid-template-columns: 20px 1fr auto;
-    align-items: center;
-    gap: 8px;
-    height: 44px;
-    padding: 0 6px 0 14px;
-    margin-bottom: 12px;
-    background: var(--surface-raised);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--r-pill);
-    box-shadow: var(--shadow-1);
-  }
-
-  .ms-icon {
-    color: var(--text-tertiary);
-    font-size: 15px;
-  }
-
-  .ms-input {
-    border: 0;
-    outline: none;
-    height: 100%;
-    font-size: 16px; /* ≥16px 避免 iOS 聚焦自动放大 */
-    color: var(--text-primary);
-    background: transparent;
-  }
-
-  .ms-input::placeholder {
-    color: var(--text-tertiary);
-  }
-
-  .ms-action {
-    border: 0;
-    height: 34px;
-    padding: 0 16px;
-    border-radius: var(--r-pill);
-    background: var(--ink);
-    color: var(--on-ink);
-    cursor: pointer;
-    font-size: 13px;
-    font-weight: 600;
-  }
-}
-
-.discover-head {
-  margin-bottom: 16px;
-}
-
-.head-title {
-  font-size: 26px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  margin-bottom: 6px;
-}
-
-.head-sub {
-  font-size: 13px;
-  color: var(--text-tertiary);
-  margin-bottom: 14px;
-}
-
-/* ==================== 推荐态 ==================== */
-.section-title {
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--text-primary);
+.sec-hd {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
   margin-bottom: 12px;
 }
 
-.section-title.block {
-  padding: 4px;
+.sec-hd h3 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
 }
 
-.popular-users {
-  margin-bottom: 16px;
+.sec-sub {
+  font-size: 12px;
+  color: var(--text-tertiary);
 }
 
 .user-strip {
   display: flex;
-  gap: 18px;
+  gap: 12px;
   overflow-x: auto;
   padding-bottom: 4px;
-  scrollbar-width: thin;
+  scrollbar-width: none;
 }
 
-.user-chip {
+.user-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.creator-card {
   flex: 0 0 auto;
-  width: 84px;
+  width: 116px;
+  padding: 14px 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--surface-base);
+  border: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  cursor: pointer;
+  gap: 5px;
+  transition: border-color var(--dur-fast) var(--ease);
 }
 
-.chip-avatar {
-  border-radius: 16px;
-  background: linear-gradient(135deg, #3a3a40 0%, #111113 100%);
+.creator-card:hover {
+  border-color: var(--border-strong);
+}
+
+.creator-av {
+  cursor: pointer;
+  background: linear-gradient(135deg, #3a3a40, #111113);
   color: #fff;
   font-weight: 700;
 }
 
-.chip-name {
-  display: flex;
+.creator-name {
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   max-width: 100%;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-primary);
+  cursor: pointer;
 }
 
-.chip-name-text {
-  max-width: 56px;
+.creator-name span {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.chip-meta {
-  font-size: 11px;
+.verified-ic {
+  color: var(--brand-linked);
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.creator-meta {
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.creator-follow {
+  margin-top: 4px;
+  height: 28px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+
+/* ==================== 多列瀑布流（源自 ui-demo.html） ==================== */
+.masonry {
+  columns: 4 230px;
+  column-gap: 16px;
+}
+
+.sk-wf {
+  break-inside: avoid;
+  padding: 0;
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+
+.sk-wf-b {
+  padding: 12px 14px 14px;
+}
+
+.sk-wf-f {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.empty-box {
+  text-align: center;
+  padding: 56px 24px;
+}
+
+.empty-ic {
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  background: var(--surface-sunken);
+  display: grid;
+  place-items: center;
+  font-size: 26px;
   color: var(--text-tertiary);
 }
 
-.empty-wrap {
-  padding: 24px;
+.empty-box h4 {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.empty-box p {
+  color: var(--text-tertiary);
+  margin: 6px 0 16px;
 }
 
 .load-more {
   text-align: center;
   color: var(--text-tertiary);
   font-size: 13px;
-  padding: 8px 0 20px;
+  padding: 16px 0 36px;
 }
 
-/* ==================== 搜索态（原有用户卡片） ==================== */
-.waterfall {
-  column-count: 2;
-  column-gap: 16px;
-}
+@media (max-width: 860px) {
+  .masonry {
+    columns: 2;
+    column-gap: 10px;
+  }
 
-.note-card {
-  break-inside: avoid;
-  background: var(--surface-raised);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--r-lg);
-  overflow: hidden;
-  margin-bottom: 16px;
-  cursor: pointer;
-  box-shadow: var(--shadow-1);
-  transition: transform var(--dur-med) var(--ease), box-shadow var(--dur-med) var(--ease);
-}
-
-.note-card:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--shadow-3);
-}
-
-.note-cover {
-  width: 100%;
-  display: grid;
-  place-items: center;
-}
-
-.note-avatar {
-  border: 3px solid rgba(255, 255, 255, 0.85);
-  box-shadow: var(--shadow-1);
-  font-weight: 700;
-}
-
-.note-body {
-  padding: 12px 14px 14px;
-}
-
-.note-title {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--text-primary);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.note-desc {
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--text-tertiary);
-}
-
-.note-meta {
-  margin-top: 10px;
-  font-size: 12px;
-  color: var(--text-secondary);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.pager-wrap {
-  margin-top: 12px;
-  display: flex;
-  justify-content: center;
-}
-
-@media (max-width: 900px) {
-  .waterfall {
-    column-count: 1;
+  .sec-sub {
+    display: none;
   }
 }
 </style>
