@@ -1,19 +1,25 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { authApi, userApi } from '../api'
+import {
+    clearAuthStorage,
+    getAuthToken,
+    getAuthUser,
+    setAuthStorage,
+    updateStoredUser,
+} from '../utils/authStorage'
 
 export const useUserStore = defineStore('user', () => {
-    const token = ref(sessionStorage.getItem('token') || '')
-    const userInfo = ref(JSON.parse(sessionStorage.getItem('user') || 'null'))
+    const token = ref(getAuthToken())
+    const userInfo = ref(getAuthUser())
 
     const isLoggedIn = computed(() => !!token.value)
 
-    async function login(username, password) {
+    async function login(username, password, remember = true) {
         const res = await authApi.login({ username, password })
         token.value = res.data.token
         userInfo.value = res.data.user
-        sessionStorage.setItem('token', res.data.token)
-        sessionStorage.setItem('user', JSON.stringify(res.data.user))
+        setAuthStorage(res.data.token, res.data.user, remember)
         return res
     }
 
@@ -22,23 +28,25 @@ export const useUserStore = defineStore('user', () => {
         const res = await authApi.register(data)
         token.value = res.data.token
         userInfo.value = res.data.user
-        sessionStorage.setItem('token', res.data.token)
-        sessionStorage.setItem('user', JSON.stringify(res.data.user))
+        setAuthStorage(res.data.token, res.data.user, true)
         return res
+    }
+
+    function setUserInfo(user) {
+        userInfo.value = user
+        updateStoredUser(user)
     }
 
     function logout() {
         token.value = ''
         userInfo.value = null
-        sessionStorage.removeItem('token')
-        sessionStorage.removeItem('user')
+        clearAuthStorage()
     }
 
     async function fetchCurrentUser() {
         try {
             const res = await userApi.getCurrentUser()
-            userInfo.value = res.data
-            sessionStorage.setItem('user', JSON.stringify(res.data))
+            setUserInfo(res.data)
         } catch (e) {
             logout()
         }
@@ -50,6 +58,7 @@ export const useUserStore = defineStore('user', () => {
         isLoggedIn,
         login,
         register,
+        setUserInfo,
         logout,
         fetchCurrentUser,
     }

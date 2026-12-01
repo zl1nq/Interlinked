@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { getAuthToken } from '../utils/authStorage'
 
 const routes = [
     {
@@ -85,7 +86,7 @@ const router = createRouter({
 
 // 路由守卫
 router.beforeEach((to, from, next) => {
-    const token = sessionStorage.getItem('token')
+    const token = getAuthToken()
 
     if (to.meta.requiresAuth !== false && !token) {
         next('/login')

@@ -1,6 +1,7 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
 import router from '../router'
+import { clearAuthStorage, getAuthToken } from '../utils/authStorage'
 
 const request = axios.create({
     baseURL: '/api',
@@ -10,7 +11,7 @@ const request = axios.create({
 // 请求拦截器
 request.interceptors.request.use(
     (config) => {
-        const token = sessionStorage.getItem('token')
+        const token = getAuthToken()
         if (token) {
             config.headers.Authorization = `Bearer ${token}`
         }
@@ -28,8 +29,7 @@ request.interceptors.response.use(
         if (res.code !== 0) {
             ElMessage.error(res.message || '请求失败')
             if (res.code === 401) {
-                sessionStorage.removeItem('token')
-                sessionStorage.removeItem('user')
+                clearAuthStorage()
                 router.push('/login')
             }
             return Promise.reject(new Error(res.message))
@@ -39,8 +39,7 @@ request.interceptors.response.use(
     (error) => {
         if (error.response) {
             if (error.response.status === 401) {
-                sessionStorage.removeItem('token')
-                sessionStorage.removeItem('user')
+                clearAuthStorage()
                 router.push('/login')
                 ElMessage.error('登录已过期，请重新登录')
             } else {
