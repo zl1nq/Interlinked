@@ -12,6 +12,7 @@
         v-else-if="feed"
         :feed="feed"
         :can-delete-feed="Number(feed.user_id) === Number(currentUserId)"
+        :expand-interactions="true"
         @like="handleLike"
         @unlike="handleUnlike"
         @delete="handleDelete"
@@ -26,15 +27,16 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { feedApi } from '../api'
+import { useUserStore } from '../stores/user'
 import FeedCard from '../components/FeedCard.vue'
 
 const route = useRoute()
 const router = useRouter()
+const userStore = useUserStore()
 const loading = ref(false)
 const feed = ref(null)
 
-const currentUser = computed(() => JSON.parse(sessionStorage.getItem('user') || 'null'))
-const currentUserId = computed(() => currentUser.value?.id || 0)
+const currentUserId = computed(() => userStore.userInfo?.id || 0)
 
 onMounted(() => {
   loadFeed()
