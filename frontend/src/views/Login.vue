@@ -2,10 +2,22 @@
   <AuthShell>
     <header class="auth-header">
       <h1 class="auth-heading">欢迎回来</h1>
-      <p class="auth-subtitle">登录你的 InterLinked 账号，继续探索精彩动态</p>
+      <p class="auth-subtitle">登录后继续浏览你的时间线</p>
     </header>
 
-    <el-form ref="formRef" :model="form" :rules="rules" label-position="top" size="large" @submit.prevent="handleLogin">
+    <div class="ui-seg auth-mode-seg" role="tablist">
+      <button type="button" class="on">登录</button>
+      <button type="button" @click="router.push('/register')">注册</button>
+    </div>
+
+    <el-form
+      ref="formRef"
+      :model="form"
+      :rules="rules"
+      label-position="top"
+      size="large"
+      @submit.prevent="handleLogin"
+    >
       <el-form-item label="用户名" prop="username">
         <el-input
           v-model="form.username"
@@ -25,16 +37,21 @@
         <el-input
           v-model="form.password"
           type="password"
-          placeholder="请输入密码"
+          placeholder="至少 6 位"
           prefix-icon="Lock"
           autocomplete="current-password"
           show-password
         />
       </el-form-item>
 
+      <label class="remember-row">
+        <input v-model="form.remember" type="checkbox" />
+        <span>7 天内自动登录</span>
+      </label>
+
       <el-form-item class="submit-item">
         <el-button type="primary" native-type="submit" class="submit-btn" :loading="loading">
-          登录
+          {{ loading ? '正在进入' : '登录' }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -60,6 +77,7 @@ const loading = ref(false)
 const form = reactive({
   username: '',
   password: '',
+  remember: true,
 })
 
 const rules = {
@@ -72,7 +90,7 @@ async function handleLogin() {
   loading.value = true
   try {
     await formRef.value.validate()
-    await userStore.login(form.username, form.password)
+    await userStore.login(form.username.trim(), form.password, form.remember)
     ElMessage.success('登录成功')
     router.push('/')
   } catch (e) {
@@ -95,11 +113,29 @@ async function handleLogin() {
 .forgot-link {
   font-size: 12.5px;
   font-weight: 500;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   transition: color var(--dur-fast) var(--ease);
 }
 
 .forgot-link:hover {
-  color: var(--accent);
+  color: var(--text-primary);
+}
+
+.remember-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin: 2px 0 4px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.remember-row input {
+  accent-color: var(--ink);
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
 }
 </style>

@@ -8,9 +8,14 @@
       </div>
       <h1 class="auth-heading">{{ step === 1 ? '创建账号' : '完善账号资料' }}</h1>
       <p class="auth-subtitle">
-        {{ step === 1 ? '通过邮箱验证开启你的 InterLinked 之旅' : '设置用户名和密码即可完成注册' }}
+        {{ step === 1 ? '用邮箱注册，一分钟就好' : '设置用户名和昵称即可完成注册' }}
       </p>
     </header>
+
+    <div class="ui-seg auth-mode-seg" role="tablist">
+      <button type="button" @click="router.push('/login')">登录</button>
+      <button type="button" class="on">注册</button>
+    </div>
 
     <el-form v-if="step === 1" ref="emailFormRef" :model="form" :rules="rules" label-position="top" size="large" @submit.prevent="handleVerify">
       <el-form-item label="邮箱" prop="email">
