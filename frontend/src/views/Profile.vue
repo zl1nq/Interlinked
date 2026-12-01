@@ -1,157 +1,192 @@
 <template>
-  <div class="profile-page" v-if="user">
-    <section class="profile-hero">
-      <div class="hero-main card">
-        <!-- 窄屏账号管理入口：桌面隐藏，桌面由侧导航下拉承担 -->
-        <button v-if="isMe" class="hero-gear-btn" type="button" aria-label="账号管理" @click="settingsSheetVisible = true">
-          <el-icon><Setting /></el-icon>
-        </button>
+  <div v-if="user" class="profile">
+    <!-- 顶部封面 + 头像 + 资料卡 -->
+    <section class="card p-head">
+      <div class="p-cover" aria-hidden="true"></div>
 
-        <div class="hero-top">
-          <el-avatar :size="isNarrowScreen ? 110 : 170" :src="user.avatar || ''" class="hero-avatar">
-            {{ user.nickname?.charAt(0) || 'U' }}
-          </el-avatar>
+      <div class="p-body">
+        <el-avatar :size="isNarrowScreen ? 88 : 112" :src="user.avatar || ''" class="p-av">
+          {{ (user.nickname || user.username || 'U').charAt(0) }}
+        </el-avatar>
 
-          <div class="hero-right">
-            <div class="hero-user-meta">
-              <div class="hero-name-line">
-                <h1 class="nickname-row">
-                  <span class="nickname">{{ user.nickname }}</span>
-                  <el-tag v-if="user.is_big_v" effect="dark" type="warning" round>认证</el-tag>
-                </h1>
-                <div class="hero-name-actions" v-if="isMe">
-                  <el-button plain round @click="openProfileEditDialog">编辑信息</el-button>
-                  <el-button class="desktop-action" plain round @click="openPasswordDialog">修改密码</el-button>
-                  <el-button class="desktop-action" plain round @click="openEmailDialog">{{ emailMode === 'change' ? '更换邮箱' : '绑定邮箱' }}</el-button>
-                </div>
-              </div>
-              <p class="username">Feed号：{{ user.username }}</p>
-            </div>
-            <p class="bio" v-if="user.bio">{{ user.bio }}</p>
-            <p class="bio bio-empty" v-else>还没有简介，快来认识一下 TA 吧</p>
+        <div class="p-actions">
+          <template v-if="isMe">
+            <button class="ui-btn ui-btn-ghost ui-btn-sm" type="button" @click="openProfileEditDialog">
+              <el-icon><Edit /></el-icon>
+              <span>编辑资料</span>
+            </button>
 
-            <div class="hero-stats" :class="{ 'hero-stats-three': !isMe }">
-              <div class="stat-item">
-                <span class="stat-value">{{ feedTotal }}</span>
-                <span class="stat-label">笔记</span>
-              </div>
-              <div class="stat-item" @click="showFollowers">
-                <span class="stat-value">{{ user.follower_count }}</span>
-                <span class="stat-label">粉丝</span>
-              </div>
-              <div class="stat-item" @click="showFollowing">
-                <span class="stat-value">{{ user.follow_count }}</span>
-                <span class="stat-label">关注</span>
-              </div>
-              <div class="stat-item" v-if="isMe" @click="showVisits">
-                <span class="stat-value">{{ visitTotal }}</span>
-                <span class="stat-label">访客</span>
-              </div>
-            </div>
-          </div>
+            <el-dropdown trigger="click" placement="bottom-end" @command="handleAccountCommand">
+              <button class="ui-btn ui-btn-ghost ui-btn-sm" type="button">
+                <el-icon><Setting /></el-icon>
+                <span class="hide-xs">账号安全</span>
+              </button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="password">修改密码</el-dropdown-item>
+                  <el-dropdown-item command="email">
+                    {{ emailMode === 'change' ? '更换邮箱' : '绑定邮箱' }}
+                  </el-dropdown-item>
+                  <el-dropdown-item command="logout" divided>
+                    <span class="danger-text">退出登录</span>
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </template>
+
+          <template v-else>
+            <button
+              class="ui-btn ui-btn-sm"
+              :class="user.is_followed ? 'ui-btn-soft' : 'ui-btn-ink'"
+              type="button"
+              :disabled="followLoading"
+              @click="handleFollowToggle"
+            >
+              {{ user.is_followed ? '已关注' : '关注' }}
+            </button>
+            <button class="ui-btn ui-btn-ghost ui-btn-sm" type="button" @click="goToChat">
+              <el-icon><ChatDotRound /></el-icon>
+              <span>私信</span>
+            </button>
+          </template>
+
+          <button class="ui-icon-btn share-btn" type="button" title="复制主页链接" aria-label="复制主页链接" @click="copyProfileLink">
+            <el-icon><Share /></el-icon>
+          </button>
         </div>
 
-        
-        <div class="hero-actions" v-if="!isMe">
-          <el-button
-            class="follow-btn"
-            :type="user.is_followed ? 'default' : 'primary'"
-            :loading="followLoading"
-            round
-            @click="handleFollowToggle"
+        <div class="name-row">
+          <h2>{{ user.nickname || user.username }}</h2>
+          <el-icon v-if="user.is_big_v" class="verified-ic" title="认证创作者"><CircleCheckFilled /></el-icon>
+        </div>
+        <div class="handle">@{{ user.username }}</div>
+        <p class="bio" :class="{ empty: !user.bio }">
+          {{ user.bio || '还没有简介，快来认识一下 TA 吧' }}
+        </p>
+
+        <div class="p-stats">
+          <div class="stat">
+            <b>{{ feedTotal }}</b>
+            <span>动态</span>
+          </div>
+          <div class="stat clickable" @click="showFollowing">
+            <b>{{ user.follow_count }}</b>
+            <span>关注</span>
+          </div>
+          <div class="stat clickable" @click="showFollowers">
+            <b>{{ user.follower_count }}</b>
+            <span>粉丝</span>
+          </div>
+          <div v-if="isMe" class="stat clickable" @click="showVisits">
+            <b>{{ visitTotal }}</b>
+            <span>访客</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-tabs" role="tablist">
+        <button type="button" :class="{ on: activeTab === 'feeds' }" @click="activeTab = 'feeds'">动态</button>
+        <button type="button" :class="{ on: activeTab === 'photos' }" @click="activeTab = 'photos'">
+          图片 <span v-if="photoItems.length" class="tab-cnt">{{ photoItems.length }}</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Tab 1：动态列表 -->
+    <section v-if="activeTab === 'feeds'" class="notes-section">
+      <div v-if="feedLoading && feeds.length === 0" class="card sk-box">
+        <el-skeleton :rows="4" animated />
+      </div>
+
+      <div v-else-if="feeds.length === 0" class="card empty-box">
+        <div class="empty-ic"><el-icon><Document /></el-icon></div>
+        <h4>暂无动态</h4>
+        <p>{{ isMe ? '发一条动态记录此刻吧' : 'TA 还没有发布任何动态' }}</p>
+        <button v-if="isMe" class="ui-btn ui-btn-ink ui-btn-sm" type="button" @click="router.push('/publish')">发布动态</button>
+      </div>
+
+      <template v-else>
+        <FeedCard
+          v-for="feed in feeds"
+          :key="feed.id"
+          :feed="feed"
+          :can-delete-feed="isMe"
+          @like="handleLike"
+          @unlike="handleUnlike"
+          @delete="handleDelete"
+          @click-author="goToProfile"
+          @click-feed="goToFeedDetail"
+          @repost-success="loadFeeds"
+        />
+
+        <div class="load-more">
+          <button
+            v-if="feedHasMore"
+            class="ui-btn ui-btn-ghost ui-btn-sm"
+            type="button"
+            :disabled="feedLoadingMore"
+            @click="loadMoreFeeds"
           >
-            {{ user.is_followed ? '已关注' : '关注' }}
-          </el-button>
-          <el-button class="chat-btn" round @click="goToChat">私信</el-button>
+            {{ feedLoadingMore ? '加载中…' : '加载更多' }}
+          </button>
+          <span v-else-if="feeds.length > 0">没有更多了</span>
         </div>
-      </div>
+      </template>
     </section>
 
-    <section class="notes-section mt-20">
-      <div class="notes-header">
-        <span class="notes-title">TA的笔记</span>
+    <!-- Tab 2：图片宫格（基于已加载动态提取，零后端依赖） -->
+    <section v-else class="photos-section">
+      <div v-if="photoItems.length === 0" class="card empty-box">
+        <div class="empty-ic"><el-icon><Picture /></el-icon></div>
+        <h4>暂无图片</h4>
+        <p>{{ feedHasMore ? '可切回动态加载更多后查看' : '还没有发布过带图动态' }}</p>
       </div>
 
-      <div class="notes-list">
-        <div v-if="feedLoading && feeds.length === 0" class="notes-loading">
-          <el-skeleton :rows="4" animated />
-        </div>
-
-        <div v-else-if="feeds.length === 0" class="text-center notes-empty">
-          <el-empty description="暂无笔记" />
-        </div>
-
-        <div v-else>
-          <FeedCard
-            v-for="feed in feeds"
-            :key="feed.id"
-            :feed="feed"
-            :can-delete-feed="isMe"
-            @like="handleLike"
-            @unlike="handleUnlike"
-            @delete="handleDelete"
-            @click-author="goToProfile"
-            @click-feed="goToFeedDetail"
-            @repost-success="loadFeeds"
+      <div v-else class="p-grid">
+        <div v-for="(item, idx) in photoItems" :key="item.url + idx" class="card photo-tile">
+          <el-image
+            :src="item.url"
+            fit="cover"
+            class="tile-img"
+            :preview-src-list="photoUrlList"
+            :initial-index="idx"
+            preview-teleported
+            lazy
           />
-
-          <div class="load-more text-center mt-20">
-            <el-button v-if="feedHasMore" :loading="feedLoadingMore" text @click="loadMoreFeeds">
-              加载更多
-            </el-button>
-            <el-text v-else-if="feeds.length > 0" type="info">没有更多了</el-text>
-          </div>
         </div>
       </div>
     </section>
 
-    <!-- 窄屏账号管理：底部动作面板，避免被长帖子列表压到底部 -->
-    <el-drawer
-      v-model="settingsSheetVisible"
-      direction="btt"
-      size="320px"
-      :with-header="false"
-      append-to-body
-      class="settings-sheet"
-    >
-      <div class="sheet-wrap">
-        <div class="sheet-title">账号管理</div>
-        <button class="sheet-row" type="button" @click="openSheetItem(openPasswordDialog)">
-          <el-icon><Lock /></el-icon>
-          <span>修改密码</span>
-        </button>
-        <button class="sheet-row" type="button" @click="openSheetItem(openEmailDialog)">
-          <el-icon><Message /></el-icon>
-          <span>{{ emailMode === 'change' ? '更换邮箱' : '绑定邮箱' }}</span>
-        </button>
-        <button class="sheet-row danger" type="button" @click="openSheetItem(confirmLogout)">
-          <el-icon><SwitchButton /></el-icon>
-          <span>退出登录</span>
-        </button>
-        <button class="sheet-row cancel" type="button" @click="settingsSheetVisible = false">取消</button>
-      </div>
-    </el-drawer>
-
-    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="500px">
+    <!-- 粉丝 / 关注 / 访客列表弹窗 -->
+    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="480px">
       <div v-if="dialogUsers.length === 0" class="text-center">
         <el-empty :description="dialogTitle + '列表为空'" />
       </div>
       <div v-else class="user-list">
-        <div v-for="u in dialogUsers" :key="u.id" class="user-list-item" @click="goToProfile(u.id); dialogVisible = false;">
-          <el-avatar :size="40" :src="u.avatar || ''">{{ u.nickname?.charAt(0) || 'U' }}</el-avatar>
+        <div
+          v-for="u in dialogUsers"
+          :key="u.id"
+          class="user-list-item"
+          @click="goToProfile(u.id); dialogVisible = false"
+        >
+          <el-avatar :size="40" :src="u.avatar || ''">{{ (u.nickname || 'U').charAt(0) }}</el-avatar>
           <div class="user-list-info">
             <div class="user-list-name">
-              {{ u.nickname }}
-              <el-tag v-if="u.is_big_v" size="small" type="warning" effect="plain">大V</el-tag>
+              <span>{{ u.nickname || u.username }}</span>
+              <el-icon v-if="u.is_big_v" class="verified-ic"><CircleCheckFilled /></el-icon>
             </div>
             <div class="user-list-username">@{{ u.username }}</div>
-            <div v-if="dialogTitle === '最近访客' && u.visited_at" class="user-list-visit-time">访问于 {{ formatVisitTime(u.visited_at) }}</div>
+            <div v-if="dialogTitle === '最近访客' && u.visited_at" class="user-list-visit-time">
+              访问于 {{ formatVisitTime(u.visited_at) }}
+            </div>
           </div>
         </div>
       </div>
     </el-dialog>
 
-    <el-dialog v-model="profileEditDialogVisible" title="编辑信息" width="560px">
+    <!-- 编辑资料弹窗 -->
+    <el-dialog v-model="profileEditDialogVisible" title="编辑资料" width="520px">
       <div class="edit-form">
         <div class="edit-avatar-row">
           <el-avatar :size="72" :src="profileForm.avatar || user?.avatar || ''">
@@ -164,7 +199,7 @@
             accept="image/*"
             :on-change="handleProfileAvatarSelect"
           >
-            <el-button plain :loading="avatarUploading">更换头像</el-button>
+            <el-button plain round :loading="avatarUploading">更换头像</el-button>
           </el-upload>
         </div>
 
@@ -178,23 +213,24 @@
           :rows="4"
           maxlength="500"
           show-word-limit
-          placeholder="写点介绍自己的一句话吧..."
+          placeholder="写点介绍自己的一句话吧…"
         />
       </div>
 
       <template #footer>
-        <el-button @click="profileEditDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="profileSaving" @click="saveProfile">保存</el-button>
+        <el-button round @click="profileEditDialogVisible = false">取消</el-button>
+        <el-button type="primary" round :loading="profileSaving" @click="saveProfile">保存</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="passwordDialogVisible" title="修改密码" width="480px" @closed="resetPasswordDialog">
+    <!-- 修改密码弹窗 -->
+    <el-dialog v-model="passwordDialogVisible" title="修改密码" width="460px" @closed="resetPasswordDialog">
       <el-form ref="passwordFormRef" :model="passwordForm" :rules="passwordRules" label-width="0" size="large">
         <el-form-item prop="oldPassword">
           <el-input v-model="passwordForm.oldPassword" type="password" placeholder="当前密码" prefix-icon="Lock" show-password />
         </el-form-item>
         <el-form-item prop="newPassword">
-          <el-input v-model="passwordForm.newPassword" type="password" placeholder="新密码 (至少6位)" prefix-icon="Lock" show-password />
+          <el-input v-model="passwordForm.newPassword" type="password" placeholder="新密码（至少 6 位）" prefix-icon="Lock" show-password />
         </el-form-item>
         <el-form-item prop="confirmPassword">
           <el-input v-model="passwordForm.confirmPassword" type="password" placeholder="确认新密码" prefix-icon="Lock" show-password />
@@ -210,12 +246,13 @@
       </el-form>
 
       <template #footer>
-        <el-button @click="passwordDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="passwordSubmitting" @click="handleChangePassword">确认修改</el-button>
+        <el-button round @click="passwordDialogVisible = false">取消</el-button>
+        <el-button type="primary" round :loading="passwordSubmitting" @click="handleChangePassword">确认修改</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="emailDialogVisible" :title="emailMode === 'change' ? '更换邮箱' : '绑定邮箱'" width="480px" @closed="resetEmailDialog">
+    <!-- 绑定 / 更换邮箱弹窗 -->
+    <el-dialog v-model="emailDialogVisible" :title="emailMode === 'change' ? '更换邮箱' : '绑定邮箱'" width="460px" @closed="resetEmailDialog">
       <div class="current-email-line">
         <template v-if="emailMode === 'change'">
           当前邮箱：<span class="current-email">{{ currentUserEmail }}</span>
@@ -241,16 +278,18 @@
       </el-form>
 
       <template #footer>
-        <el-button @click="emailDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="emailSubmitting" @click="handleUpdateEmail">
+        <el-button round @click="emailDialogVisible = false">取消</el-button>
+        <el-button type="primary" round :loading="emailSubmitting" @click="handleUpdateEmail">
           {{ emailMode === 'change' ? '确认更换' : '确认绑定' }}
         </el-button>
       </template>
     </el-dialog>
   </div>
 
-  <div v-else class="text-center mt-20">
-    <el-skeleton :rows="5" animated />
+  <div v-else class="profile">
+    <div class="card sk-box">
+      <el-skeleton :rows="5" animated />
+    </div>
   </div>
 </template>
 
@@ -267,6 +306,7 @@ const router = useRouter()
 const userStore = useUserStore()
 
 const user = ref(null)
+const activeTab = ref('feeds')
 const feeds = ref([])
 const feedLoading = ref(false)
 const feedLoadingMore = ref(false)
@@ -277,11 +317,7 @@ const followLoading = ref(false)
 const avatarUploading = ref(false)
 const profileEditDialogVisible = ref(false)
 const profileSaving = ref(false)
-const profileForm = ref({
-  avatar: '',
-  nickname: '',
-  bio: '',
-})
+const profileForm = ref({ avatar: '', nickname: '', bio: '' })
 
 const dialogVisible = ref(false)
 const dialogTitle = ref('')
@@ -290,21 +326,33 @@ const visitTotal = ref(0)
 
 const isMe = computed(() => userStore.userInfo?.id === user.value?.id)
 
-// 窄屏形态：头像缩小、hero 齿轮入口（与底部 Tab 导航同一断点）
-const narrowQuery = window.matchMedia('(max-width: 960px)')
+const narrowQuery = window.matchMedia('(max-width: 860px)')
 const isNarrowScreen = ref(narrowQuery.matches)
 
 function handleNarrowChange(event) {
   isNarrowScreen.value = event.matches
 }
 
-// 窄屏账号管理动作面板
-const settingsSheetVisible = ref(false)
+// 从已加载动态提取图片集合用于「图片」Tab
+const photoItems = computed(() => {
+  const result = []
+  for (const feed of feeds.value) {
+    if (!feed.images) continue
+    try {
+      const parsed = JSON.parse(feed.images)
+      if (Array.isArray(parsed)) {
+        for (const url of parsed) {
+          if (url) result.push({ url, feedId: feed.id })
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return result
+})
 
-function openSheetItem(action) {
-  settingsSheetVisible.value = false
-  action()
-}
+const photoUrlList = computed(() => photoItems.value.map((i) => i.url))
 
 onMounted(() => {
   narrowQuery.addEventListener('change', handleNarrowChange)
@@ -313,11 +361,17 @@ onMounted(() => {
 
 onUnmounted(() => {
   narrowQuery.removeEventListener('change', handleNarrowChange)
+  clearInterval(pwdCodeTimer)
+  clearInterval(emailCodeTimer)
 })
 
-watch(() => route.params.id, () => {
-  loadProfile()
-})
+watch(
+  () => route.params.id,
+  () => {
+    activeTab.value = 'feeds'
+    loadProfile()
+  }
+)
 
 async function loadProfile() {
   const userId = route.params.id
@@ -329,7 +383,7 @@ async function loadProfile() {
       try {
         const visitRes = await userApi.getRecentVisits(1, 1)
         visitTotal.value = visitRes.data.total || 0
-      } catch (e) {
+      } catch {
         visitTotal.value = 0
       }
     } else {
@@ -337,7 +391,9 @@ async function loadProfile() {
     }
 
     loadFeeds()
-  } catch (e) {}
+  } catch {
+    // handled by interceptor
+  }
 }
 
 async function loadFeeds() {
@@ -348,8 +404,9 @@ async function loadFeeds() {
     feeds.value = res.data.list || []
     feedTotal.value = res.data.total
     feedHasMore.value = res.data.has_more
-  } catch (e) {}
-  finally {
+  } catch {
+    // handled by interceptor
+  } finally {
     feedLoading.value = false
   }
 }
@@ -361,7 +418,7 @@ async function loadMoreFeeds() {
     const res = await feedApi.getUserFeeds(user.value.id, feedPage.value, 20)
     feeds.value.push(...(res.data.list || []))
     feedHasMore.value = res.data.has_more
-  } catch (e) {
+  } catch {
     feedPage.value--
   } finally {
     feedLoadingMore.value = false
@@ -382,9 +439,28 @@ async function handleFollowToggle() {
       user.value.follower_count++
       ElMessage.success('关注成功')
     }
-  } catch (e) {}
-  finally {
+  } catch {
+    // handled by interceptor
+  } finally {
     followLoading.value = false
+  }
+}
+
+function handleAccountCommand(cmd) {
+  if (cmd === 'password') openPasswordDialog()
+  else if (cmd === 'email') openEmailDialog()
+  else if (cmd === 'logout') confirmLogout()
+}
+
+function copyProfileLink() {
+  const url = window.location.href
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(url).then(
+      () => ElMessage.success('主页链接已复制'),
+      () => ElMessage.info(url)
+    )
+  } else {
+    ElMessage.info(url)
   }
 }
 
@@ -394,7 +470,9 @@ async function showFollowers() {
     const res = await followApi.getFollowers(user.value.id, 1, 50)
     dialogUsers.value = res.data.list || []
     dialogVisible.value = true
-  } catch (e) {}
+  } catch {
+    // handled by interceptor
+  }
 }
 
 async function showFollowing() {
@@ -403,7 +481,9 @@ async function showFollowing() {
     const res = await followApi.getFollowing(user.value.id, 1, 50)
     dialogUsers.value = res.data.list || []
     dialogVisible.value = true
-  } catch (e) {}
+  } catch {
+    // handled by interceptor
+  }
 }
 
 async function showVisits() {
@@ -411,58 +491,64 @@ async function showVisits() {
   try {
     const res = await userApi.getRecentVisits(1, 50)
     visitTotal.value = res.data.total || 0
-    dialogUsers.value = (res.data.list || []).map(item => ({
+    dialogUsers.value = (res.data.list || []).map((item) => ({
       ...(item.visitor || {}),
       visited_at: item.visited_at,
     }))
     dialogVisible.value = true
-  } catch (e) {}
+  } catch {
+    // handled by interceptor
+  }
 }
 
 async function handleLike(feedId) {
   try {
     await feedApi.like(feedId)
-    const feed = feeds.value.find(f => f.id === feedId)
+    const feed = feeds.value.find((f) => f.id === feedId)
     if (feed) {
       feed.is_liked = true
       feed.like_count++
     }
-  } catch (e) {}
+  } catch {
+    // handled by interceptor
+  }
 }
 
 async function handleUnlike(feedId) {
   try {
     await feedApi.unlike(feedId)
-    const feed = feeds.value.find(f => f.id === feedId)
+    const feed = feeds.value.find((f) => f.id === feedId)
     if (feed) {
       feed.is_liked = false
       feed.like_count = Math.max(0, feed.like_count - 1)
     }
-  } catch (e) {}
+  } catch {
+    // handled by interceptor
+  }
 }
 
 async function handleDelete(feedId) {
   try {
     await feedApi.deleteFeed(feedId)
-    feeds.value = feeds.value.filter(f => f.id !== feedId)
+    feeds.value = feeds.value.filter((f) => f.id !== feedId)
     feedTotal.value = Math.max(0, feedTotal.value - 1)
     ElMessage.success('删除成功')
-  } catch (e) {}
+  } catch {
+    // handled by interceptor
+  }
 }
 
 async function handleProfileAvatarSelect(uploadFile) {
   if (!isMe.value) return
-
   const rawFile = uploadFile?.raw
   if (!rawFile) return
 
   avatarUploading.value = true
   try {
     const uploadRes = await uploadApi.uploadImage(rawFile)
-    const avatarUrl = uploadRes.data?.url || ''
-    profileForm.value.avatar = avatarUrl
+    profileForm.value.avatar = uploadRes.data?.url || ''
     ElMessage.success('头像上传成功')
-  } catch (e) {
+  } catch {
     // handled by interceptor
   } finally {
     avatarUploading.value = false
@@ -486,18 +572,14 @@ async function saveProfile() {
       nickname: profileForm.value.nickname.trim(),
       bio: profileForm.value.bio.trim(),
     }
-
     const res = await userApi.updateProfile(payload)
     user.value = res.data
-
     if (userStore.userInfo?.id === user.value.id) {
-      userStore.userInfo = { ...userStore.userInfo, ...res.data }
-      sessionStorage.setItem('user', JSON.stringify(userStore.userInfo))
+      userStore.setUserInfo({ ...userStore.userInfo, ...res.data })
     }
-
     profileEditDialogVisible.value = false
     ElMessage.success('资料更新成功')
-  } catch (e) {
+  } catch {
     // handled by interceptor
   } finally {
     profileSaving.value = false
@@ -508,12 +590,10 @@ function formatVisitTime(timeStr) {
   if (!timeStr) return ''
   const date = new Date(timeStr)
   if (Number.isNaN(date.getTime())) return ''
-
-  const now = new Date()
-  const diff = Math.floor((now - date) / 1000)
+  const diff = Math.floor((Date.now() - date.getTime()) / 1000)
   if (diff < 60) return '刚刚'
-  if (diff < 3600) return `${Math.floor(diff / 60)}分钟前`
-  if (diff < 86400) return `${Math.floor(diff / 3600)}小时前`
+  if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`
+  if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前`
   return `${date.getMonth() + 1}月${date.getDate()}日 ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
 
@@ -526,10 +606,12 @@ function confirmLogout() {
     confirmButtonText: '确定',
     cancelButtonText: '取消',
     type: 'warning',
-  }).then(() => {
-    userStore.logout()
-    router.push('/login')
-  }).catch(() => {})
+  })
+    .then(() => {
+      userStore.logout()
+      router.push('/login')
+    })
+    .catch(() => {})
 }
 
 // ==================== 修改密码 ====================
@@ -540,39 +622,27 @@ const pwdCodeSending = ref(false)
 const pwdCountdown = ref(0)
 let pwdCodeTimer = null
 
-const passwordForm = reactive({
-  oldPassword: '',
-  newPassword: '',
-  confirmPassword: '',
-  code: '',
-})
-
-const validatePwdConfirm = (rule, value, callback) => {
-  if (value !== passwordForm.newPassword) {
-    callback(new Error('两次输入的密码不一致'))
-  } else {
-    callback()
-  }
-}
-
-const validateNewPwdDiff = (rule, value, callback) => {
-  if (passwordForm.oldPassword && value === passwordForm.oldPassword) {
-    callback(new Error('新密码不能与当前密码相同'))
-  } else {
-    callback()
-  }
-}
+const passwordForm = reactive({ oldPassword: '', newPassword: '', confirmPassword: '', code: '' })
 
 const passwordRules = {
   oldPassword: [{ required: true, message: '请输入当前密码', trigger: 'blur' }],
   newPassword: [
     { required: true, message: '请输入新密码', trigger: 'blur' },
     { min: 6, max: 50, message: '密码长度为6-50位', trigger: 'blur' },
-    { validator: validateNewPwdDiff, trigger: 'blur' },
+    {
+      validator: (_, value, cb) =>
+        passwordForm.oldPassword && value === passwordForm.oldPassword
+          ? cb(new Error('新密码不能与当前密码相同'))
+          : cb(),
+      trigger: 'blur',
+    },
   ],
   confirmPassword: [
     { required: true, message: '请确认新密码', trigger: 'blur' },
-    { validator: validatePwdConfirm, trigger: 'blur' },
+    {
+      validator: (_, value, cb) => (value !== passwordForm.newPassword ? cb(new Error('两次输入的密码不一致')) : cb()),
+      trigger: 'blur',
+    },
   ],
   code: [
     { required: true, message: '请输入验证码', trigger: 'blur' },
@@ -601,26 +671,19 @@ function startPwdCountdown(seconds = 60) {
   }, 1000)
 }
 
-onUnmounted(() => {
-  clearInterval(pwdCodeTimer)
-  clearInterval(emailCodeTimer)
-})
-
-// 验证码发往当前账号已验证的邮箱，邮箱由服务端会话推导
 async function sendPasswordCode() {
   pwdCodeSending.value = true
   try {
     await userApi.sendPasswordChangeCode()
     ElMessage.success('验证码已发送，请查收邮箱')
     startPwdCountdown()
-  } catch (e) {
-    // error handled by interceptor（未绑定邮箱等）
+  } catch {
+    // handled by interceptor
   } finally {
     pwdCodeSending.value = false
   }
 }
 
-// 修改成功后服务端使所有旧 token 失效，前端主动登出回登录页
 async function handleChangePassword() {
   try {
     await passwordFormRef.value.validate()
@@ -635,8 +698,8 @@ async function handleChangePassword() {
     ElMessage.success('密码修改成功，请重新登录')
     userStore.logout()
     router.push('/login')
-  } catch (e) {
-    // error handled by interceptor / validation
+  } catch {
+    // handled by interceptor / validation
   } finally {
     passwordSubmitting.value = false
   }
@@ -650,33 +713,24 @@ const emailCodeSending = ref(false)
 const emailCodeCountdown = ref(0)
 let emailCodeTimer = null
 
-// email_verified=true → 更换形态（需要当前密码）；否则为绑定形态（不提交 password）
 const emailMode = computed(() => (userStore.userInfo?.email_verified ? 'change' : 'bind'))
 const currentUserEmail = computed(() => userStore.userInfo?.email || '未绑定')
 
-const emailForm = reactive({
-  newEmail: '',
-  password: '',
-  code: '',
-})
-
-const validateNewEmailDiff = (rule, value, callback) => {
-  if (emailMode.value === 'change' && userStore.userInfo?.email && value.trim() === userStore.userInfo.email) {
-    callback(new Error('新邮箱与当前邮箱相同'))
-  } else {
-    callback()
-  }
-}
+const emailForm = reactive({ newEmail: '', password: '', code: '' })
 
 const emailFormRules = computed(() => ({
   newEmail: [
     { required: true, message: '请输入新邮箱', trigger: 'blur' },
     { type: 'email', message: '邮箱格式不正确', trigger: 'blur' },
-    { validator: validateNewEmailDiff, trigger: 'blur' },
+    {
+      validator: (_, value, cb) =>
+        emailMode.value === 'change' && userStore.userInfo?.email && value.trim() === userStore.userInfo.email
+          ? cb(new Error('新邮箱与当前邮箱相同'))
+          : cb(),
+      trigger: 'blur',
+    },
   ],
-  ...(emailMode.value === 'change'
-    ? { password: [{ required: true, message: '请输入当前密码', trigger: 'blur' }] }
-    : {}),
+  ...(emailMode.value === 'change' ? { password: [{ required: true, message: '请输入当前密码', trigger: 'blur' }] } : {}),
   code: [
     { required: true, message: '请输入验证码', trigger: 'blur' },
     { pattern: /^\d{6}$/, message: '验证码为 6 位数字', trigger: 'blur' },
@@ -703,7 +757,6 @@ function startEmailCountdown(seconds = 60) {
   }, 1000)
 }
 
-// 密码在发码与确认两步都要提交，防 session 劫持后连邮箱一起换掉
 function buildEmailPayload() {
   const payload = { new_email: emailForm.newEmail.trim() }
   if (emailMode.value === 'change') payload.password = emailForm.password
@@ -714,7 +767,7 @@ async function sendEmailChangeCode() {
   try {
     const fields = emailMode.value === 'change' ? ['newEmail', 'password'] : ['newEmail']
     await emailFormRef.value.validateField(fields)
-  } catch (e) {
+  } catch {
     return
   }
 
@@ -723,37 +776,29 @@ async function sendEmailChangeCode() {
     await userApi.sendEmailChangeCode(buildEmailPayload())
     ElMessage.success('验证码已发送，请查收新邮箱')
     startEmailCountdown()
-  } catch (e) {
-    // error handled by interceptor（邮箱被占用 / 密码错误 / 限流等）
+  } catch {
+    // handled by interceptor
   } finally {
     emailCodeSending.value = false
   }
 }
 
-// 绑定/更换成功不吊销 token，本地直接用响应更新用户信息，无需重新登录
 async function handleUpdateEmail() {
   try {
     await emailFormRef.value.validate()
     emailSubmitting.value = true
     const res = await userApi.updateEmail({ ...buildEmailPayload(), code: emailForm.code.trim() })
-
     if (res.data) {
-      userStore.userInfo = { ...(userStore.userInfo || {}), ...res.data }
-      sessionStorage.setItem('user', JSON.stringify(userStore.userInfo))
+      userStore.setUserInfo({ ...(userStore.userInfo || {}), ...res.data })
       if (user.value && Number(user.value.id) === Number(userStore.userInfo.id)) {
-        user.value = {
-          ...user.value,
-          email: res.data.email,
-          email_verified: res.data.email_verified,
-        }
+        user.value = { ...user.value, email: res.data.email, email_verified: res.data.email_verified }
       }
     }
-
     clearInterval(emailCodeTimer)
     emailDialogVisible.value = false
     ElMessage.success(emailMode.value === 'change' ? '邮箱更换成功' : '邮箱绑定成功')
-  } catch (e) {
-    // error handled by interceptor / validation
+  } catch {
+    // handled by interceptor / validation
   } finally {
     emailSubmitting.value = false
   }
@@ -761,7 +806,10 @@ async function handleUpdateEmail() {
 
 function goToChat() {
   if (!user.value?.id) return
-  router.push({ path: '/messages', query: { target: user.value.id, name: user.value.nickname || user.value.username || '私信' } })
+  router.push({
+    path: '/messages',
+    query: { target: user.value.id, name: user.value.nickname || user.value.username || '私信' },
+  })
 }
 
 function goToFeedDetail(feedId) {
@@ -771,337 +819,236 @@ function goToFeedDetail(feedId) {
 </script>
 
 <style scoped>
-.profile-page {
-  max-width: 720px;
+.profile {
+  max-width: 860px;
   margin: 0 auto;
-  padding-bottom: 20px;
+  padding-bottom: 24px;
 }
 
-.hero-main {
-  padding: 28px 28px 24px;
+.p-head {
+  padding: 0;
+  overflow: hidden;
+  margin-bottom: 16px;
 }
 
-.hero-top {
-  display: flex;
-  align-items: flex-start;
-  gap: 20px;
+.p-cover {
+  height: 186px;
+  background:
+    radial-gradient(60% 100% at 15% 15%, rgba(244, 63, 94, 0.22), transparent 65%),
+    radial-gradient(55% 100% at 88% 85%, rgba(37, 99, 235, 0.24), transparent 65%),
+    linear-gradient(135deg, #171922 0%, #242838 55%, #16181f 100%);
 }
 
-.hero-avatar {
-  flex: 0 0 auto;
-  border-radius: 24px;
-  border: 3px solid var(--surface-raised);
-  box-shadow: var(--shadow-2);
-  background: linear-gradient(135deg, #3a3a40 0%, #111113 100%);
+.p-body {
+  padding: 0 24px 20px;
+  position: relative;
+  display: flow-root;
+}
+
+.p-av {
+  border: 4px solid var(--surface-raised);
+  margin-top: -56px;
+  background: linear-gradient(135deg, #3a3a40, #111113);
   color: #fff;
-  font-weight: 700;
+  font-size: 32px;
+  font-weight: 800;
+  box-shadow: var(--shadow-2);
 }
 
-.hero-right {
-  min-width: 0;
-  flex: 1;
-}
-
-.hero-user-meta {
-  margin-top: 2px;
-}
-
-.hero-name-line {
+.p-actions {
+  position: absolute;
+  right: 24px;
+  top: 16px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
-.hero-name-actions {
+.share-btn {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border-strong);
+}
+
+.danger-text {
+  color: var(--accent);
+}
+
+.name-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex: 0 0 auto;
+  gap: 6px;
+  margin-top: 10px;
 }
 
-.nickname-row {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.nickname {
-  font-size: 28px;
+.name-row h2 {
+  font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--text-primary);
 }
 
-.username {
-  margin: 6px 0 0;
+.verified-ic {
+  color: var(--brand-linked);
+  font-size: 18px;
+}
+
+.handle {
   color: var(--text-tertiary);
-  font-size: 13px;
+  font-size: 13.5px;
 }
 
 .bio {
-  margin: 12px 0 6px;
-  font-size: 14px;
+  margin-top: 10px;
+  max-width: 62ch;
   color: var(--text-secondary);
-  line-height: 1.7;
+  line-height: 1.65;
   white-space: pre-wrap;
-  word-break: break-word;
 }
 
-.bio-empty {
+.bio.empty {
   color: var(--text-tertiary);
 }
 
-.hero-stats {
-  margin-top: 16px;
+.p-stats {
   display: flex;
+  gap: 28px;
+  margin-top: 16px;
   flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: 10px;
 }
 
-.stat-item {
-  min-width: 88px;
-  text-align: center;
-  cursor: pointer;
-  padding: 12px 14px 10px;
-  border-radius: var(--r-md);
-  background: var(--surface-sunken);
-  border: 1px solid transparent;
-  transition: transform var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease),
-    border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
-}
-
-.stat-item:hover {
-  transform: translateY(-2px);
-  background: var(--surface-raised);
-  border-color: var(--border-subtle);
-  box-shadow: var(--shadow-2);
-}
-
-.stat-value {
-  display: block;
-  font-size: 20px;
-  line-height: 1.15;
+.stat b {
+  font-size: 18px;
   font-weight: 800;
-  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  margin-right: 4px;
   color: var(--text-primary);
 }
 
-.stat-label {
-  display: block;
-  margin-top: 4px;
-  font-size: 12px;
+.stat span {
   color: var(--text-tertiary);
-}
-
-.hero-actions {
-  margin-top: 16px;
-  display: flex;
-  gap: 10px;
-}
-
-.follow-btn,
-.chat-btn {
-  min-width: 108px;
-  font-weight: 600;
-}
-
-.notes-header {
-  padding: 4px 4px 14px;
-}
-
-.notes-title {
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--text-primary);
-}
-
-.notes-loading,
-.notes-empty {
-  padding: 24px;
-  background: var(--surface-raised);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-1);
-}
-
-.edit-form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-/* 移动端账号管理齿轮：默认隐藏，仅 ≤960px 显示 */
-.hero-gear-btn {
-  display: none;
-}
-
-.hero-main {
-  position: relative;
-}
-
-/* 桌面专属操作按钮：窄屏隐藏，管理项收进底部动作面板 */
-@media (max-width: 960px) {
-  .desktop-action {
-    display: none;
-  }
-
-  .hero-gear-btn {
-    display: grid;
-    place-items: center;
-    position: absolute;
-    top: 16px;
-    right: 14px;
-    width: 36px;
-    height: 36px;
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--r-pill);
-    background: var(--surface-sunken);
-    color: var(--text-secondary);
-    cursor: pointer;
-    transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
-  }
-
-  .hero-gear-btn:hover {
-    background: var(--nav-hover-bg);
-    color: var(--text-primary);
-  }
-
-  .hero-gear-btn .el-icon {
-    font-size: 18px;
-  }
-
-  .hero-main {
-    padding: 20px 18px;
-  }
-
-  .hero-top {
-    gap: 14px;
-  }
-
-  .hero-name-line {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .nickname {
-    font-size: 22px;
-  }
-
-  .hero-stats {
-    gap: 8px;
-  }
-
-  .stat-item {
-    min-width: 70px;
-    padding: 10px 10px 9px;
-  }
-
-  .stat-value {
-    font-size: 17px;
-  }
-}
-
-/* 账号管理底部动作面板 */
-.sheet-wrap {
-  padding: 6px 14px calc(16px + env(safe-area-inset-bottom, 0px));
-}
-
-.sheet-title {
-  text-align: center;
   font-size: 13px;
-  color: var(--text-tertiary);
-  padding: 8px 0 6px;
 }
 
-.sheet-row {
-  width: 100%;
+.stat.clickable {
+  cursor: pointer;
+}
+
+.stat.clickable:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.p-tabs {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 14px;
+  gap: 6px;
+  border-top: 1px solid var(--border-subtle);
+  padding: 6px 16px 0;
+}
+
+.p-tabs button {
   border: 0;
   background: transparent;
-  border-radius: var(--r-md);
-  font-size: 15px;
+  height: 44px;
+  padding: 0 14px;
+  font-family: inherit;
   font-weight: 600;
-  color: var(--text-primary);
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease);
-}
-
-.sheet-row:hover {
-  background: var(--nav-hover-bg);
-}
-
-.sheet-row .el-icon {
-  font-size: 17px;
-  color: var(--text-secondary);
-}
-
-.sheet-row.danger {
-  color: var(--el-color-danger);
-}
-
-.sheet-row.danger .el-icon {
-  color: var(--el-color-danger);
-}
-
-.sheet-row.cancel {
-  justify-content: center;
-  margin-top: 4px;
-  border-top: 1px solid var(--border-subtle);
-  border-radius: 0;
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-
-.code-input-row {
-  width: 100%;
-  display: flex;
-  gap: 10px;
-}
-
-.code-send-btn {
-  flex: 0 0 auto;
-  min-width: 108px;
-  border-radius: var(--r-md);
-  font-weight: 600;
-}
-
-.current-email-line {
-  margin-bottom: 14px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-tertiary);
-  line-height: 1.6;
-}
-
-.current-email {
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-.edit-avatar-row {
-  display: flex;
+  position: relative;
+  cursor: pointer;
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 4px;
+  gap: 6px;
 }
 
-.form-label {
-  font-size: 13px;
+.p-tabs button.on {
+  color: var(--text-primary);
+}
+
+.p-tabs button.on::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--ink);
+}
+
+.tab-cnt {
+  font-size: 11.5px;
+  color: var(--text-tertiary);
   font-weight: 500;
-  color: var(--text-secondary);
-  margin-top: 2px;
 }
 
+/* 图片宫格 */
+.p-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.photo-tile {
+  padding: 0;
+  margin-bottom: 0;
+  overflow: hidden;
+  border-radius: var(--r-md);
+}
+
+.tile-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--surface-sunken);
+}
+
+.sk-box {
+  padding: 24px;
+}
+
+.empty-box {
+  text-align: center;
+  padding: 52px 24px;
+}
+
+.empty-ic {
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  background: var(--surface-sunken);
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  color: var(--text-tertiary);
+}
+
+.empty-box h4 {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.empty-box p {
+  color: var(--text-tertiary);
+  margin: 6px 0 16px;
+}
+
+.load-more {
+  text-align: center;
+  color: var(--text-tertiary);
+  font-size: 13px;
+  padding: 12px 0 28px;
+}
+
+/* 弹窗样式 */
 .user-list {
-  max-height: 400px;
+  max-height: 380px;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .user-list-item {
@@ -1109,25 +1056,21 @@ function goToFeedDetail(feedId) {
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border-radius: var(--r-md);
+  border-radius: var(--r-input);
   cursor: pointer;
-  transition: background var(--dur-fast) var(--ease);
+  transition: background-color var(--dur-fast) var(--ease);
 }
 
 .user-list-item:hover {
-  background: var(--nav-hover-bg);
-}
-
-.user-list-item :deep(.el-avatar) {
-  border-radius: 10px;
+  background: var(--surface-sunken);
 }
 
 .user-list-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-weight: 600;
   color: var(--text-primary);
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 
 .user-list-username {
@@ -1136,20 +1079,74 @@ function goToFeedDetail(feedId) {
 }
 
 .user-list-visit-time {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text-tertiary);
   margin-top: 2px;
 }
 
-@media (max-width: 480px) {
-  .hero-stats {
-    gap: 6px;
+.edit-avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.form-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 12px 0 6px;
+}
+
+.code-input-row {
+  width: 100%;
+  display: flex;
+  gap: 8px;
+}
+
+.code-send-btn {
+  flex-shrink: 0;
+}
+
+.current-email-line {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: var(--r-input);
+  background: var(--surface-base);
+}
+
+.current-email {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+@media (max-width: 860px) {
+  .p-cover {
+    height: 136px;
   }
 
-  .stat-item {
-    min-width: 0;
-    flex: 1 1 40%;
-    padding: 10px 6px 9px;
+  .p-body {
+    padding: 0 16px 18px;
+  }
+
+  .p-av {
+    margin-top: -44px;
+  }
+
+  .p-actions {
+    right: 16px;
+    top: 12px;
+  }
+
+  .hide-xs {
+    display: none;
+  }
+
+  .p-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 }
 </style>
